@@ -1,0 +1,33 @@
+# ConfigMap — non-sensitive runtime configuration for the attrition API.
+#
+# Sensitive values (passwords, tokens, URIs with credentials) must NEVER go
+# here. Use a Kubernetes Secret (or an external secret manager) for those.
+#
+# All keys are injected as environment variables via `envFrom` in deployment.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: attrition-api-config
+  namespace: attrition
+  labels:
+    app: attrition-api
+data:
+  # ── Application settings ───────────────────────────────────────────────────
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  LOG_LEVEL: "INFO"
+
+  # ── MLflow (override with a real URI in production) ────────────────────────
+  # For a remote tracking server:
+  #   MLFLOW_TRACKING_URI: "http://mlflow-server:5000"
+  MLFLOW_TRACKING_URI: "file:./mlruns"
+
+  # ── Risk thresholds (must match src/config.py) ─────────────────────────────
+  RISK_LOW_THRESHOLD: "0.33"
+  RISK_HIGH_THRESHOLD: "0.66"
+
+  # ── Drift monitoring ───────────────────────────────────────────────────────
+  DRIFT_WINDOW_SIZE: "500"
+  DRIFT_MIN_SAMPLE_SIZE: "50"
+  DRIFT_PSI_LOW: "0.10"
+  DRIFT_PSI_HIGH: "0.25"

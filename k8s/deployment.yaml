@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: attrition-api
+  namespace: attrition
+  labels:
+    app: attrition-api
+    version: "0.1.0"
+  annotations:
+    # Automatically rolled when the ConfigMap changes (uses checksum of config)
+    # This annotation is updated by CI/CD — see ci-cd.yml deploy step
+    kubectl.kubernetes.io/last-applied-configuration: ""
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: attrition-api
+  # Zero-downtime rolling update: always keep at least 1 pod available
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: attrition-api
+      annotations:
+        # Tell Prometheus to scrape this pod directly
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      # Graceful shutdown: allow in-flight requests to finish before SIGKILL
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: attrition-api
+          # Replace with your ghcr.io image after the first CI push:
+          #   ghcr.io/<owner>/employee-attrition-api:latest
+          image: employee-attrition-api:latest
+          imagePullPolicy: IfNotPresent   # use Always when pulling from a registry
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+
+          # ── Environment from ConfigMap ──────────────────────────────────────
+          envFrom:
+            - configMapRef:
+                name: attrition-api-config
+
+          # ── Override / add sensitive values via Secrets ─────────────────────
+          # Uncomment and populate when using a remote MLflow server:
+          # env:
+          #   - name: MLFLOW_TRACKING_URI
+          #     valueFrom:
+          #       secretKeyRef:
+          #         name: attrition-secrets
+          #         key: mlflow_tracking_uri
+
+          # ── Resource requests & limits ─────────────────────────────────────
+          # Requests  = what the pod is *guaranteed* (used for scheduling).
+          # Limits    = hard ceiling; the container is OOM-killed if exceeded.
+          resources:
+            requests:
+              cpu: "250m"       # 0.25 vCPU guaranteed
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"      # 1 vCPU max burst
+              memory: "1Gi"
+
+          # ── Liveness probe ──────────────────────────────────────────────────
+          # Kubernetes restarts the container if this keeps failing.
+          # Uses /health which returns quickly with no model I/O.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20   # wait for model to load
+            periodSeconds: 20
+            failureThreshold: 3
+            timeoutSeconds: 5
+
+          # ── Readiness probe ─────────────────────────────────────────────────
+          # Traffic is only sent to the pod when this returns 200.
+          # A pod failing readiness is removed from the Service endpoints but
+          # NOT restarted — it stays running and can recover without a restart.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+            successThreshold: 1
+            timeoutSeconds: 5
+
+          # ── Startup probe ───────────────────────────────────────────────────
+          # Gives slow-starting containers more time before liveness kicks in.
+          # Prevents "crashloopbackoff" on first load of large model artefacts.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12   # up to 60 s (12 × 5 s) before giving up
+
+          # ── Volume mounts ───────────────────────────────────────────────────
+          volumeMounts:
+            - name: models-volume
+              mountPath: /app/models
+              readOnly: true
+            - name: data-volume
+              mountPath: /app/data
+
+      # ── Volumes ─────────────────────────────────────────────────────────────
+      volumes:
+        # In production replace with a PersistentVolumeClaim or cloud storage.
+        # For local minikube/kind testing, hostPath works fine.
+        - name: models-volume
+          emptyDir: {}
+        - name: data-volume
+          emptyDir: {}

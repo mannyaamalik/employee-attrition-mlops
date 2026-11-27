@@ -1,0 +1,20 @@
+# =============================================================================
+# Grafana provisioned datasource — Prometheus
+# Loaded automatically when the Grafana container starts.
+# =============================================================================
+
+apiVersion: 1
+
+datasources:
+  - name:      Prometheus
+    type:      prometheus
+    uid:       prometheus_ds
+    access:    proxy
+    url:       http://prometheus:9090
+    isDefault: true
+    editable:  false
+    jsonData:
+      httpMethod:         POST
+      timeInterval:       "15s"
+      queryTimeout:       "60s"
+      exemplarTraceIdDestinations: []

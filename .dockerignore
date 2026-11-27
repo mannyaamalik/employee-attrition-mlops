@@ -1,0 +1,61 @@
+# ── Version control ──────────────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── Python cache ─────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+
+# ── Virtual environments ──────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+
+# ── Jupyter ──────────────────────────────────────────────────────────────────
+notebooks/
+.ipynb_checkpoints/
+
+# ── Tests & CI (not needed in runtime image) ─────────────────────────────────
+tests/
+.github/
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# ── Linting / type checking ───────────────────────────────────────────────────
+.ruff_cache/
+.mypy_cache/
+
+# ── MLflow runs (can be large) ────────────────────────────────────────────────
+mlruns/
+mlartifacts/
+
+# ── Raw data (not needed at inference time) ───────────────────────────────────
+data/processed/
+
+# ── Documentation ────────────────────────────────────────────────────────────
+*.md
+*.rst
+
+# ── IDE ──────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*~
+
+# ── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Secrets ──────────────────────────────────────────────────────────────────
+.env
+.env.*
+secrets/

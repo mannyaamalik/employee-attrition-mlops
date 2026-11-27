@@ -1,0 +1,45 @@
+# ── ClusterIP Service (internal cluster traffic) ────────────────────────────
+# Use this for in-cluster access (other microservices, Ingress controllers).
+apiVersion: v1
+kind: Service
+metadata:
+  name: attrition-api
+  namespace: attrition
+  labels:
+    app: attrition-api
+spec:
+  selector:
+    app: attrition-api
+  type: ClusterIP
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80           # cluster-internal port
+      targetPort: 8000   # container port
+
+---
+# ── NodePort Service (local development / minikube / kind) ──────────────────
+# Exposes the API on every node's IP at a fixed high port (30080).
+# Access via:
+#   minikube:  minikube service attrition-api-nodeport -n attrition --url
+#   kind:      curl http://localhost:30080/health
+#
+# Remove or gate behind a feature flag in production — use an Ingress instead.
+apiVersion: v1
+kind: Service
+metadata:
+  name: attrition-api-nodeport
+  namespace: attrition
+  labels:
+    app: attrition-api
+    env: local
+spec:
+  selector:
+    app: attrition-api
+  type: NodePort
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8000
+      nodePort: 30080    # fixed port; must be in 30000–32767

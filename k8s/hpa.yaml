@@ -1,0 +1,62 @@
+# HorizontalPodAutoscaler — automatically scales the API between 2 and 8 pods.
+#
+# Scaling triggers:
+#   - CPU utilisation ≥ 70 % of requests (250m) → scale out
+#   - Memory utilisation ≥ 80 % of requests (512Mi) → scale out
+#
+# Prerequisites:
+#   - metrics-server must be installed in the cluster.
+#     minikube: minikube addons enable metrics-server
+#     kind:     kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+#
+# Check status:
+#   kubectl get hpa attrition-api-hpa -n attrition -w
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: attrition-api-hpa
+  namespace: attrition
+  labels:
+    app: attrition-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: attrition-api
+
+  # Keep at least 2 pods (high-availability) and no more than 8
+  minReplicas: 2
+  maxReplicas: 8
+
+  metrics:
+    # ── CPU ───────────────────────────────────────────────────────────────────
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70   # % of the CPU *request* (250m)
+
+    # ── Memory ────────────────────────────────────────────────────────────────
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80   # % of the memory *request* (512Mi)
+
+  # ── Scale-down stabilisation ─────────────────────────────────────────────
+  # Wait 5 minutes before scaling in to avoid thrashing on short load spikes.
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60   # remove at most 1 pod per minute when scaling down
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15   # add up to 2 pods every 15 s when scaling up

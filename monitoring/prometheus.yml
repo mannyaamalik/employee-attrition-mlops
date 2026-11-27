@@ -1,0 +1,50 @@
+# =============================================================================
+# monitoring/prometheus.yml — Prometheus scrape configuration
+# =============================================================================
+# Prometheus scrapes the FastAPI /metrics endpoint every 15 seconds and
+# stores up to 15 days of time-series data (configured in docker-compose.yml).
+# =============================================================================
+
+global:
+  scrape_interval:     15s   # default scrape frequency
+  evaluation_interval: 15s   # rule evaluation frequency
+  scrape_timeout:      10s
+
+  # Labels attached to every time series scraped by this Prometheus instance
+  external_labels:
+    project: "employee-attrition-mlops"
+    env:     "local"
+
+# ---------------------------------------------------------------------------
+# Alerting (placeholder — connect Alertmanager here when needed)
+# ---------------------------------------------------------------------------
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ["alertmanager:9093"]
+
+# ---------------------------------------------------------------------------
+# Scrape configs
+# ---------------------------------------------------------------------------
+scrape_configs:
+
+  # ── Prometheus self-monitoring ──────────────────────────────────────────────
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # ── FastAPI prediction service ──────────────────────────────────────────────
+  - job_name: "attrition-api"
+    scrape_interval: 15s
+    metrics_path:    /metrics
+    static_configs:
+      - targets: ["api:8000"]
+        labels:
+          service: "attrition-api"
+          version: "0.1.0"
+
+  # ── Streamlit dashboard (no /metrics, but can health-check) ─────────────────
+  # Uncomment if a Prometheus exporter is added to the dashboard container.
+  # - job_name: "attrition-dashboard"
+  #   static_configs:
+  #     - targets: ["dashboard:8501"]

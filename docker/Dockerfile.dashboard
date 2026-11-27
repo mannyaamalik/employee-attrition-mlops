@@ -1,0 +1,54 @@
+# =============================================================================
+# docker/Dockerfile.dashboard — Streamlit dashboard
+# =============================================================================
+
+# ── Stage 1: dependency install ───────────────────────────────────────────────
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --upgrade pip \
+ && pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+
+# ── Stage 2: runtime ──────────────────────────────────────────────────────────
+FROM python:3.11-slim AS runtime
+
+LABEL org.opencontainers.image.title="employee-attrition-dashboard"
+LABEL org.opencontainers.image.description="Streamlit dashboard for employee attrition MLOps"
+LABEL org.opencontainers.image.version="0.1.0"
+
+WORKDIR /app
+
+COPY --from=builder /install /usr/local
+
+# Copy only what the dashboard needs
+COPY src/        ./src/
+COPY dashboard/  ./dashboard/
+COPY data/raw/   ./data/raw/
+
+# Streamlit config — disable telemetry, set server options via env
+RUN mkdir -p /app/.streamlit
+COPY docker/streamlit_config.toml /app/.streamlit/config.toml
+
+RUN groupadd --system appgroup \
+ && useradd  --system --gid appgroup --create-home appuser \
+ && chown -R appuser:appgroup /app
+USER appuser
+
+EXPOSE 8501
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD python -c \
+        "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')" \
+        || exit 1
+
+CMD ["streamlit", "run", "dashboard/app.py", \
+     "--server.port=8501", \
+     "--server.address=0.0.0.0", \
+     "--server.headless=true"]
